@@ -1,0 +1,13 @@
+# Core dependencies
+numpy>=1.19.0
+torch>=1.8.0
+gym>=0.18.0
+
+# Visualization
+matplotlib>=3.3.0
+seaborn>=0.11.0
+
+# Optional dependencies for enhanced features
+# Uncomment if needed:
+# tensorboard>=2.4.0  # For training visualization
+# tqdm>=4.60.0  # For progress bars
