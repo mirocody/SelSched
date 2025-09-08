@@ -1,4 +1,4 @@
-"""模型模块初始化文件。
+"""Model module initialization file.
 
 Path: simplified_scheduler/models/__init__.py
 """

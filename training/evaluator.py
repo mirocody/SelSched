@@ -1,5 +1,5 @@
 # training/evaluator.py
-"""评估器类，评估强化学习模型的性能。
+"""Evaluator class for evaluating the performance of reinforcement learning models.
 
 Path: simplified_scheduler/training/evaluator.py
 """
@@ -29,11 +29,11 @@ from entities.utils import (
 # Note: visualization modules are conditionally imported when needed
 # These modules may not exist in the open-source version
 
-# 引入可视化模块和基线策略模块
+# Import visualization modules and baseline policy modules
 from training.visualization import SchedulerVisualization
 from training.baseline_policies import BaselinePolicies
 
-# 配置日志
+# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
@@ -47,18 +47,18 @@ logger = logging.getLogger("Evaluator")
 
 
 class Evaluator:
-    """评估器类，评估强化学习模型的性能。
+    """Evaluator class for evaluating the performance of reinforcement learning models.
     
-    属性:
-        env: 调度环境
-        agent: PPO代理
-        config: 配置字典
-        output_dir: 输出目录
-        device: 计算设备
-        baseline_only: 是否只评估baseline策略
-        baseline_policies: 基线策略实例
-        episode_seeds: 存储episode的随机种子序列
-        detailed_metrics_dir: 详细指标保存目录
+    Attributes:
+        env: Scheduling environment
+        agent: PPO agent
+        config: Configuration dictionary
+        output_dir: Output directory
+        device: Computing device
+        baseline_only: Whether to evaluate only baseline strategies
+        baseline_policies: Baseline policy instance
+        episode_seeds: Store episode random seed sequence
+        detailed_metrics_dir: Detailed metrics save directory
     """
     
     def __init__(self, 
@@ -68,15 +68,15 @@ class Evaluator:
                 device: torch.device = None,
                 debug_mode: bool = False,
                 baseline_only: bool = False):
-        """初始化评估器。
+        """Initialize evaluator.
         
-        参数:
-            config: 配置字典
-            output_dir: 输出目录
-            model_path: 模型路径，如果提供则加载模型
-            device: 计算设备
-            debug_mode: 是否启用调试模式
-            baseline_only: 是否只评估baseline策略（不需要加载模型）
+        Args:
+            config: Configuration dictionary
+            output_dir: Output directory
+            model_path: Model path, if provided then load model
+            device: Computing device
+            debug_mode: Whether to enable debug mode
+            baseline_only: Whether to evaluate only baseline strategies (no need to load model)
         """
         self.config = config
         self.output_dir = output_dir
@@ -84,38 +84,38 @@ class Evaluator:
         self.debug_mode = debug_mode
         self.baseline_only = baseline_only
    
-        # ===== 添加：从配置中获取基础种子 =====
+        # ===== Add: get base seed from configuration =====
         self.base_seed = config.get('seed', 42)
-        logger.info(f"Evaluator初始化：使用基础种子 {self.base_seed}")
+        logger.info(f"Evaluator initialization: using base seed {self.base_seed}")
         
-        # 创建环境
+        # Create environment
         self.env = K8sSchedulerEnv(config)
         
-        # 创建基线策略实例
+        # Create baseline policy instance
         self.baseline_policies = BaselinePolicies(self.env)
         
-        # 用于存储episode的随机种子序列
+        # Used to store episode random seed sequence
         self.episode_seeds = []
         
-        # 如果不是baseline_only模式，则创建和加载模型
+        # If not baseline_only mode, then create and load model
         if not baseline_only:
-            # 创建PPO代理 - 根据配置决定是否包含skip action
+            # Create PPO agent - decide whether to include skip action based on config
             if config.get('enable_skip_action', True):
-                action_dim = len(self.env.cluster.nodes) + 1  # 节点数 + 1 (不调度选项)
+                action_dim = len(self.env.cluster.nodes) + 1  # Number of nodes + 1 (no scheduling option)
             else:
-                action_dim = len(self.env.cluster.nodes)  # 仅节点数
+                action_dim = len(self.env.cluster.nodes)  # Only number of nodes
             
-            # 获取特征维度
+            # Get feature dimensions
             env_params = config.get('environment_params', {})
             node_feature_mode = env_params.get('node_feature_mode', 'full')
             
-            # PPO参数
+            # PPO parameters
             ppo_params = config.get('ppo_params', {})
-            node_feat_dim = ppo_params.get('node_feat_dim', 9)  # 从配置获取，默认9
-            pod_feat_dim = ppo_params.get('pod_feat_dim', 3)   # 从配置获取，默认3
+            node_feat_dim = ppo_params.get('node_feat_dim', 9)  # Get from config, default 9
+            pod_feat_dim = ppo_params.get('pod_feat_dim', 3)   # Get from config, default 3
             
             hidden_dim = ppo_params.get('hidden_dim', 64)
-            use_attention = ppo_params.get('use_attention', True)  # 新增
+            use_attention = ppo_params.get('use_attention', True)  # New
             lr_actor = ppo_params.get('lr_actor', 0.0003)
             lr_critic = ppo_params.get('lr_critic', 0.0003)
             gamma = ppo_params.get('gamma', 0.99)
@@ -145,83 +145,83 @@ class Evaluator:
                 device=self.device
             )
             
-            # 如果提供了模型路径，加载模型
+            # If model path is provided, load model
             if model_path:
                 self.load_model(model_path)
         else:
             self.agent = None
         
-        # 创建目录结构
+        # Create directory structure
         self.plots_dir = os.path.join(output_dir, 'plots')
         self.eval_logs_dir = os.path.join(output_dir, 'eval_logs')
         self.detailed_dir = os.path.join(output_dir, 'detailed_results')
-        self.detailed_metrics_dir = os.path.join(output_dir, 'detailed_metrics')  # 新增：详细指标目录
+        self.detailed_metrics_dir = os.path.join(output_dir, 'detailed_metrics')  # New: detailed metrics directory
         
         for directory in [self.plots_dir, self.eval_logs_dir, self.detailed_dir, self.detailed_metrics_dir]:
             os.makedirs(directory, exist_ok=True)
         
-        # 回放相关属性初始化
+        # Initialize replay related attributes
         self.enable_replay = False
         self.replay_format = 'terminal'
         self.replay_files = []
         self.replay_dir = os.path.join(output_dir, 'replays')
         
-        # 创建可视化器
+        # Create visualizer
         self.visualizer = SchedulerVisualization(output_dir)
                 
-        logger.info(f"初始化评估器完成，设备: {device}, baseline_only: {baseline_only}")
+        logger.info(f"Evaluator initialization completed, device: {device}, baseline_only: {baseline_only}")
     
     def load_model(self, model_path: str):
-        """加载模型。
+        """Load model.
         
-        参数:
-            model_path: 模型路径
+        Args:
+            model_path: Model path
         """
         if self.baseline_only:
-            logger.warning("在baseline_only模式下不需要加载模型")
+            logger.warning("No need to load model in baseline_only mode")
             return
             
         self.agent.load(model_path)
-        logger.info(f"模型已加载: {model_path}")
+        logger.info(f"Model loaded: {model_path}")
     
     def _print_initial_state(self, episode_num: int):
-        """打印episode的初始状态。
+        """Print initial state of episode.
         
-        参数:
-            episode_num: episode编号
+        Args:
+            episode_num: Episode number
         """
-        logger.info(f"\n=== Episode {episode_num} 初始状态 ===")
+        logger.info(f"\n=== Episode {episode_num} Initial State ===")
         
-        # 打印节点状态
-        logger.info("节点状态:")
+        # Print node states
+        logger.info("Node states:")
         for i, node in enumerate(self.env.cluster.nodes):
             usage = node.get_resource_usage_ratios()
-            logger.info(f"  节点 {i} ({node.name}):")
-            logger.info(f"    总容量 - CPU: {node.cpu_capacity}, 内存: {node.memory_capacity}, GPU: {node.gpu_capacity}")
-            logger.info(f"    已使用 - CPU: {node.cpu_used}, 内存: {node.memory_used}, GPU: {node.gpu_used}")
-            logger.info(f"    使用率 - CPU: {usage['cpu']:.2f}, 内存: {usage['memory']:.2f}, GPU: {usage['gpu']:.2f}")
-            logger.info(f"    运行Pod数: {len(node.pods)}")
+            logger.info(f"  Node {i} ({node.name}):")
+            logger.info(f"    Total capacity - CPU: {node.cpu_capacity}, Memory: {node.memory_capacity}, GPU: {node.gpu_capacity}")
+            logger.info(f"    Used - CPU: {node.cpu_used}, Memory: {node.memory_used}, GPU: {node.gpu_used}")
+            logger.info(f"    Usage rate - CPU: {usage['cpu']:.2f}, Memory: {usage['memory']:.2f}, GPU: {usage['gpu']:.2f}")
+            logger.info(f"    Running Pod count: {len(node.pods)}")
         
-        # 打印Pod状态
-        logger.info(f"\nPod状态 (总数: {len(self.env.cluster.pods)}):")
+        # Print Pod states
+        logger.info(f"\nPod states (total: {len(self.env.cluster.pods)}):")
         for i, pod in enumerate(self.env.cluster.pods):
             logger.info(f"  Pod {i} ({pod.name}):")
-            logger.info(f"    资源需求 - CPU: {pod.cpu_request}, 内存: {pod.memory_request}, GPU: {pod.gpu_request}")
-            logger.info(f"    状态: {pod.status}")
+            logger.info(f"    Resource request - CPU: {pod.cpu_request}, Memory: {pod.memory_request}, GPU: {pod.gpu_request}")
+            logger.info(f"    Status: {pod.status}")
             if pod.node:
-                logger.info(f"    分配到: {pod.node.name}")
+                logger.info(f"    Assigned to: {pod.node.name}")
         
-        # 打印队列状态
-        logger.info(f"\n当前轮次队列长度: {len(self.env.cluster.current_round_queue)}")
-        logger.info(f"下一轮次队列长度: {len(self.env.cluster.next_round_queue)}")
-        logger.info(f"调度轮次: {self.env.cluster.round_count}")
+        # Print queue states
+        logger.info(f"\nCurrent round queue length: {len(self.env.cluster.current_round_queue)}")
+        logger.info(f"Next round queue length: {len(self.env.cluster.next_round_queue)}")
+        logger.info(f"Scheduling round: {self.env.cluster.round_count}")
         logger.info("=" * 50 + "\n")
     
     def _set_episode_seed(self, seed: int):
-        """设置episode的随机种子。
+        """Set episode random seed.
         
-        参数:
-            seed: 随机种子
+        Args:
+            seed: Random seed
         """
         random.seed(seed)
         np.random.seed(seed)
@@ -246,10 +246,10 @@ class Evaluator:
             Dict[str, Any]: 评估指标
         """
         if self.baseline_only:
-            raise ValueError("在baseline_only模式下不能评估RL模型，请使用compare_baselines_only()方法")
+            raise ValueError("Cannot evaluate RL model in baseline_only mode, please use compare_baselines_only() method")
             
         if not hasattr(self.agent, 'actor') or not hasattr(self.agent, 'critic'):
-            raise ValueError("代理未正确初始化。请先加载模型。")
+            raise ValueError("Agent not properly initialized. Please load model first.")
         
         # 配置回放
         self.configure_replay(enable_replay, replay_format)
@@ -263,7 +263,7 @@ class Evaluator:
         logger.info(f"生成确定性种子序列: {self.episode_seeds[:3]}...")
         # =====================================
         
-        logger.info(f"开始评估，共{episodes}个回合...")
+        logger.info(f"Starting evaluation, {episodes} episodes in total...")
         
         # 如果需要使用固定种子序列且种子序列存在，则使用它们
         if use_fixed_seeds and self.episode_seeds:
@@ -810,10 +810,10 @@ class Evaluator:
             Dict[str, Dict[str, Any]]: 比较结果
         """
         if self.baseline_only:
-            raise ValueError("在baseline_only模式下不能评估RL模型，请使用compare_baselines_only()方法")
+            raise ValueError("Cannot evaluate RL model in baseline_only mode, please use compare_baselines_only() method")
             
         if not hasattr(self.agent, 'actor') or not hasattr(self.agent, 'critic'):
-            raise ValueError("代理未正确初始化。请先加载模型。")
+            raise ValueError("Agent not properly initialized. Please load model first.")
         
         # 配置回放
         self.configure_replay(enable_replay, replay_format)

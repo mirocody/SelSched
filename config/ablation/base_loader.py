@@ -5,17 +5,17 @@ import copy
 
 def load_base_config(node_scale=None):
     """
-    加载基础配置，从config目录下读取默认的demo_config配置
+    Load base configuration, read default demo_config configuration from config directory
     
     Args:
-        node_scale: 节点规模参数（保留接口兼容性，但不再使用）
+        node_scale: Node scale parameter (kept for interface compatibility, but no longer used)
     
     Returns:
-        基础配置字典
+        Base configuration dictionary
     """
-    # 导入默认配置
+    # Import default configuration
     sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
     from demo_config import CONFIG
     
-    # 返回默认配置的深拷贝
+    # Return deep copy of default configuration
     return copy.deepcopy(CONFIG)

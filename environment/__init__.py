@@ -1,4 +1,4 @@
-"""环境模块初始化文件。
+"""Environment module initialization file.
 
 Path: simplified_scheduler/environment/__init__.py
 """

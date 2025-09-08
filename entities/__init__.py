@@ -1,4 +1,4 @@
-"""实体模块初始化文件。
+"""Entity module initialization file.
 
 Path: simplified_scheduler/entities/__init__.py
 """

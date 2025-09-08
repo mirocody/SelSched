@@ -1,4 +1,4 @@
-"""Pod生成器，用于生成随机多样化的Pod配置。
+"""Pod generator for generating random diversified Pod configurations.
 
 Path: simplified_scheduler/environment/pod_generator.py
 """
@@ -9,67 +9,67 @@ from typing import Dict, List, Any, Tuple, Optional, Union
 
 
 class PodGenerator:
-    """Pod生成器，根据配置生成随机的Pod。
+    """Pod generator that generates random Pods based on configuration.
     
-    这个生成器支持多种Pod类型，每种类型有基准配置。
-    可以设置每种类型的数量或比例，在基准配置上添加随机扰动，
-    并可以随机排序生成的Pod或按类别聚集排序。
+    This generator supports multiple Pod types, each with baseline configuration.
+    Can set quantity or proportion for each type, add random perturbations to baseline configuration,
+    and can randomly sort generated Pods or sort by class clustering.
     
-    属性:
-        config: 生成器配置
-        pod_types: Pod类型配置
-        generated_pods: 生成的Pod列表
-        pod_class_map: Pod到类别的映射
+    Attributes:
+        config: Generator configuration
+        pod_types: Pod type configurations
+        generated_pods: Generated Pod list
+        pod_class_map: Pod to class mapping
     """
     
     def __init__(self, config: Dict[str, Any]):
-        """初始化Pod生成器。
+        """Initialize Pod generator.
         
-        参数:
-            config: 生成器配置
+        Args:
+            config: Generator configuration
         """
         self.config = config
         self.pod_types = self.config.get('pod_generation', {}).get('pod_types', {})
         self.generated_pods = []
-        self.pod_class_map = {}  # 记录每个Pod属于哪个类别
+        self.pod_class_map = {}  # Record which class each Pod belongs to
     
     def generate_pods(self) -> List[Dict[str, Any]]:
-        """生成Pod列表。
+        """Generate Pod list.
         
-        根据配置生成一组随机的Pod。
+        Generate a set of random Pods based on configuration.
         
-        返回:
-            List[Dict[str, Any]]: Pod配置列表
+        Returns:
+            List[Dict[str, Any]]: Pod configuration list
         """
-        # 清空之前的生成结果
+        # Clear previous generation results
         self.generated_pods = []
         self.pod_class_map = {}
         
         total_count = self.config.get('pod_generation', {}).get('total_count', 100)
         
-        # 1. 计算每种类型的Pod数量
+        # 1. Calculate Pod count for each type
         pod_counts = self._calculate_pod_counts(total_count)
         
-        # 2. 为每种类型生成Pod
-        class_pods = {}  # 按类别分组的Pod
+        # 2. Generate Pods for each type
+        class_pods = {}  # Pods grouped by class
         
         for pod_type, count in pod_counts.items():
-            # 获取基准配置
+            # Get baseline configuration
             base_config = self.pod_types.get(pod_type, {})
             
-            # 生成指定数量的Pod
+            # Generate specified number of Pods
             pods_of_type = self._generate_pods_of_type(pod_type, base_config, count)
             class_pods[pod_type] = pods_of_type
             
-            # 记录Pod类别
+            # Record Pod class
             for pod in pods_of_type:
                 self.pod_class_map[pod['name']] = pod_type
         
-        # 3. 根据排序策略对Pod进行排序
+        # 3. Sort Pods according to sorting strategy
         sorting_strategy = self.config.get('pod_generation', {}).get('sorting_strategy', 'random')
         
         if sorting_strategy == 'random':
-            # 完全随机排序
+            # Complete random sorting
             all_pods = []
             for pods in class_pods.values():
                 all_pods.extend(pods)
@@ -77,9 +77,9 @@ class PodGenerator:
             self.generated_pods = all_pods
         
         elif sorting_strategy == 'class_grouped':
-            # 类别聚集排序
+            # Class clustering sorting
             type_order = list(pod_counts.keys())
-            random.shuffle(type_order)  # 随机化类别顺序
+            random.shuffle(type_order)  # Randomize class order
             
             all_pods = []
             for pod_type in type_order:
@@ -88,7 +88,7 @@ class PodGenerator:
             self.generated_pods = all_pods
         
         else:
-            # 默认按照类别顺序
+            # Default by class order
             all_pods = []
             for pod_type in self.pod_types.keys():
                 if pod_type in class_pods:
@@ -99,15 +99,15 @@ class PodGenerator:
         return self.generated_pods
     
     def _calculate_pod_counts(self, total_count: int) -> Dict[str, int]:
-        """计算每种类型的Pod数量。
+        """Calculate Pod count for each type.
         
-        参数:
-            total_count: Pod总数
+        Args:
+            total_count: Total Pod count
             
-        返回:
-            Dict[str, int]: 每种类型的Pod数量
+        Returns:
+            Dict[str, int]: Pod count for each type
         """
-        # 获取每种类型的比例配置
+        # Get ratio configuration for each type
         type_ratios = {}
         total_ratio = 0.0
         
@@ -116,13 +116,13 @@ class PodGenerator:
             type_ratios[pod_type] = ratio
             total_ratio += ratio
         
-        # 根据比例计算数量
+        # Calculate counts based on ratios
         pod_counts = {}
         remaining = total_count
         
         for pod_type, ratio in type_ratios.items():
             if pod_type == list(type_ratios.keys())[-1]:
-                # 最后一种类型分配剩余的所有数量
+                # Last type gets all remaining count
                 pod_counts[pod_type] = remaining
             else:
                 count = int(total_count * ratio / total_ratio)
@@ -135,70 +135,70 @@ class PodGenerator:
                               pod_type: str, 
                               base_config: Dict[str, Any], 
                               count: int) -> List[Dict[str, Any]]:
-        """生成指定类型的Pod。
+        """Generate Pods of specified type.
         
-        参数:
-            pod_type: Pod类型
-            base_config: 基准配置
-            count: 生成数量
+        Args:
+            pod_type: Pod type
+            base_config: Baseline configuration
+            count: Number to generate
             
-        返回:
-            List[Dict[str, Any]]: Pod配置列表
+        Returns:
+            List[Dict[str, Any]]: Pod configuration list
         """
         pods = []
         
-        # 获取基准资源配置
+        # Get baseline resource configuration
         base_cpu = base_config.get('cpu_request', 1.0)
         base_memory = base_config.get('memory_request', 1024)
         base_gpu = base_config.get('gpu_request', 0)
         
-        # 获取扰动配置
-        variation = base_config.get('variation', 0.2)  # 默认20%的扰动
+        # Get perturbation configuration
+        variation = base_config.get('variation', 0.2)  # Default 20% perturbation
         
-        # 获取扰动分布
+        # Get perturbation distribution
         distribution = base_config.get('distribution', 'uniform')
         
-        # 生成指定数量的Pod
+        # Generate specified number of Pods
         for i in range(count):
-            # 生成随机扰动的资源需求
+            # Generate random perturbation resource requirements
             if distribution == 'uniform':
-                # 均匀分布扰动
+                # Uniform distribution perturbation
                 cpu_variation = random.uniform(-variation, variation)
                 memory_variation = random.uniform(-variation, variation)
                 gpu_variation = random.uniform(-variation, variation) if base_gpu > 0 else 0
             
             elif distribution == 'normal':
-                # 正态分布扰动
+                # Normal distribution perturbation
                 cpu_variation = np.random.normal(0, variation/2)
                 memory_variation = np.random.normal(0, variation/2)
                 gpu_variation = np.random.normal(0, variation/2) if base_gpu > 0 else 0
                 
-                # 限制在合理范围内
+                # Limit to reasonable range
                 cpu_variation = max(min(cpu_variation, variation), -variation)
                 memory_variation = max(min(memory_variation, variation), -variation)
                 gpu_variation = max(min(gpu_variation, variation), -variation)
             
             else:
-                # 默认无扰动
+                # Default no perturbation
                 cpu_variation = 0
                 memory_variation = 0
                 gpu_variation = 0
             
-            # 计算最终资源需求
+            # Calculate final resource requirements
             cpu_request = max(0.1, base_cpu * (1 + cpu_variation))
             memory_request = max(128, int(base_memory * (1 + memory_variation)))
             
-            # GPU需要特殊处理，确保它是整数
+            # GPU needs special handling to ensure it's an integer
             if base_gpu > 0:
-                # 对于GPU，我们通常希望它的变化是离散的
-                # 例如，基准是2，最多变化±1，所以可能是1, 2, 3
+                # For GPU, we usually want its change to be discrete
+                # For example, baseline is 2, max change ±1, so possible values are 1, 2, 3
                 max_gpu_change = max(1, int(base_gpu * variation))
                 gpu_change = random.randint(-max_gpu_change, max_gpu_change)
                 gpu_request = max(1, base_gpu + gpu_change)
             else:
                 gpu_request = 0
             
-            # 创建Pod配置
+            # Create Pod configuration
             pod = {
                 'name': f"{pod_type}-{i}",
                 'cpu_request': cpu_request,
@@ -211,12 +211,12 @@ class PodGenerator:
         return pods
     
     def get_pod_class(self, pod_name: str) -> Optional[str]:
-        """获取Pod的类别。
+        """Get Pod class.
         
-        参数:
-            pod_name: Pod名称
+        Args:
+            pod_name: Pod name
             
-        返回:
-            Optional[str]: Pod类别，如果不存在则返回None
+        Returns:
+            Optional[str]: Pod class, returns None if not exists
         """
         return self.pod_class_map.get(pod_name)

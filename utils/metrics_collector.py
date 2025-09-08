@@ -1,4 +1,4 @@
-"""指标收集器，用于收集训练和评估过程中的各种指标。
+"""Metrics collector for collecting various metrics during training and evaluation processes.
 
 Path: simplified_scheduler/utils/metrics_collector.py
 """
@@ -14,27 +14,27 @@ import tracemalloc
 
 
 class MetricsCollector:
-    """统一的指标收集器，用于论文实验数据收集。"""
+    """Unified metrics collector for paper experiment data collection."""
     
     def __init__(self, experiment_name: str, output_dir: str = "experiments/metrics"):
-        """初始化指标收集器。
+        """Initialize metrics collector.
         
         Args:
-            experiment_name: 实验名称
-            output_dir: 输出目录
+            experiment_name: Experiment name
+            output_dir: Output directory
         """
         self.experiment_name = experiment_name
         self.output_dir = output_dir
         self.start_time = datetime.now()
         
-        # 创建输出目录
+        # Create output directory
         os.makedirs(output_dir, exist_ok=True)
         
-        # 初始化指标存储
+        # Initialize metrics storage
         self.metrics = {
-            'training': [],          # 训练过程指标
-            'evaluation': {},        # 评估结果
-            'complexity': {},        # 计算复杂度
+            'training': [],          # Training process metrics
+            'evaluation': {},        # Evaluation results
+            'complexity': {},        # Computational complexity
             'metadata': {
                 'experiment_name': experiment_name,
                 'start_time': self.start_time.isoformat(),
@@ -42,38 +42,38 @@ class MetricsCollector:
             }
         }
         
-        # 用于平滑的缓冲区
+        # Buffer for smoothing
         self.episode_buffer = []
         
     def set_config(self, config: Dict[str, Any]):
-        """设置实验配置。"""
+        """Set experiment configuration."""
         self.metrics['metadata']['config'] = config
         
     def collect_episode_metrics(self, episode: int, info: Dict[str, Any]):
-        """收集每个episode的指标。
+        """Collect metrics for each episode.
         
         Args:
-            episode: 当前episode
-            info: 包含各种指标的字典
+            episode: Current episode
+            info: Dictionary containing various metrics
         """
         episode_data = {
             'episode': episode,
             'timestamp': time.time() - self.start_time.timestamp(),
-            # 核心指标
+            # Core metrics
             'episode_reward': info.get('episode_reward', 0),
             'gpu_allocation_rate': info.get('gpu_allocation_rate', 0),
             'pod_success_rate': info.get('pod_success_rate', 0),
             'makespan': info.get('makespan', 0),
-            # 资源利用率
+            # Resource utilization
             'cpu_utilization': info.get('cpu_utilization', 0),
             'memory_utilization': info.get('memory_utilization', 0),
             'resource_fragmentation': info.get('resource_fragmentation', 0),
-            # 调度相关
+            # Scheduling related
             'total_pods': info.get('total_pods', 0),
             'scheduled_pods': info.get('scheduled_pods', 0),
             'episode_steps': info.get('episode_steps', 0),
-            'skip_ratio': info.get('skip_ratio', 0),  # 总skip比率
-            'strategic_skip_ratio': info.get('strategic_skip_ratio', 0),  # 策略性skip比率
+            'skip_ratio': info.get('skip_ratio', 0),  # Total skip ratio
+            'strategic_skip_ratio': info.get('strategic_skip_ratio', 0),  # Strategic skip ratio
             'strategic_skip_count': info.get('strategic_skip_count', 0),
             'forced_skip_count': info.get('forced_skip_count', 0),
             'total_skip_count': info.get('total_skip_count', 0),
@@ -82,17 +82,17 @@ class MetricsCollector:
         
         self.episode_buffer.append(episode_data)
         
-        # 每100个episode保存一次，避免数据丢失
+        # Save every 100 episodes to avoid data loss
         if len(self.episode_buffer) >= 100:
             self._flush_episode_buffer()
             
     def collect_evaluation_metrics(self, method: str, scale: int, metrics: Dict[str, Any]):
-        """收集评估阶段的指标。
+        """Collect metrics in evaluation phase.
         
         Args:
-            method: 方法名称
-            scale: 节点规模
-            metrics: 评估指标
+            method: Method name
+            scale: Node scale
+            metrics: Evaluation metrics
         """
         key = f"{method}_{scale}nodes"
         self.metrics['evaluation'][key] = {
@@ -104,12 +104,12 @@ class MetricsCollector:
         
     def measure_attention_complexity(self, model, num_nodes_list: List[int], 
                                    attention_type: str = 'linear'):
-        """测量注意力机制的计算复杂度。
+        """Measure computational complexity of attention mechanism.
         
         Args:
-            model: 模型实例
-            num_nodes_list: 要测试的节点数列表
-            attention_type: 注意力类型
+            model: Model instance
+            num_nodes_list: List of node numbers to test
+            attention_type: Attention type
         """
         device = next(model.parameters()).device
         

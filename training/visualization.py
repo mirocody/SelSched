@@ -1,4 +1,4 @@
-"""可视化函数集合，从evaluator.py中分离出来。
+"""Visualization function collection, separated from evaluator.py.
 
 Path: simplified_scheduler/training/visualization.py
 """
@@ -17,13 +17,13 @@ import os
 logger = logging.getLogger("Visualization")
 
 class SchedulerVisualization:
-    """调度器可视化类，包含各种可视化函数。"""
+    """Scheduler visualization class, containing various visualization functions."""
     
     def __init__(self, output_dir: str):
-        """初始化可视化器。
+        """Initialize visualizer.
         
-        参数:
-            output_dir: 输出目录
+        Args:
+            output_dir: Output directory
         """
         self.output_dir = output_dir
         self.plots_dir = os.path.join(output_dir, 'plots')

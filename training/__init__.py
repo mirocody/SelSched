@@ -1,4 +1,4 @@
-"""训练相关模块。
+"""Training related modules.
 
 Path: simplified_scheduler/training/__init__.py
 """

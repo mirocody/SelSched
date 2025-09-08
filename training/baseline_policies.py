@@ -71,15 +71,15 @@ class BaselinePolicies:
         返回:
             int: 选择的节点索引或"不调度"选项
         """
-        # 检查是否有Pod待调度
+        # Check if there are Pods to be scheduled
         if self.env.cluster.current_pod_idx >= len(self.env.cluster.current_round_queue):
-            return len(self.env.cluster.nodes)  # 没有Pod可调度，选择不调度
+            return len(self.env.cluster.nodes)  # No Pod to schedule, choose no scheduling
         
         current_pod = self.env.cluster.current_round_queue[self.env.cluster.current_pod_idx]
         suitable_nodes = filter_nodes_for_pod(self.env.cluster.nodes, current_pod)
         
         if not suitable_nodes:
-            return len(self.env.cluster.nodes)  # 没有合适节点，选择不调度
+            return len(self.env.cluster.nodes)  # No suitable node, choose no scheduling
         
         # 计算MostAllocated分数 (越高越好)
         def most_allocated_score(node: Node) -> float:
@@ -130,15 +130,15 @@ class BaselinePolicies:
         返回:
             int: 选择的节点索引或"不调度"选项
         """
-        # 检查是否有Pod待调度
+        # Check if there are Pods to be scheduled
         if self.env.cluster.current_pod_idx >= len(self.env.cluster.current_round_queue):
-            return len(self.env.cluster.nodes)  # 没有Pod可调度，选择不调度
+            return len(self.env.cluster.nodes)  # No Pod to schedule, choose no scheduling
         
         current_pod = self.env.cluster.current_round_queue[self.env.cluster.current_pod_idx]
         suitable_nodes = filter_nodes_for_pod(self.env.cluster.nodes, current_pod)
         
         if not suitable_nodes:
-            return len(self.env.cluster.nodes)  # 没有合适节点，选择不调度
+            return len(self.env.cluster.nodes)  # No suitable node, choose no scheduling
         
         # 计算BalancedAllocation分数 (越高越好)
         def balanced_allocation_score(node: Node) -> float:
@@ -204,15 +204,15 @@ class BaselinePolicies:
         返回:
             int: 选择的节点索引或"不调度"选项
         """
-        # 检查是否有Pod待调度
+        # Check if there are Pods to be scheduled
         if self.env.cluster.current_pod_idx >= len(self.env.cluster.current_round_queue):
-            return len(self.env.cluster.nodes)  # 没有Pod可调度，选择不调度
+            return len(self.env.cluster.nodes)  # No Pod to schedule, choose no scheduling
         
         current_pod = self.env.cluster.current_round_queue[self.env.cluster.current_pod_idx]
         suitable_nodes = filter_nodes_for_pod(self.env.cluster.nodes, current_pod)
         
         if not suitable_nodes:
-            return len(self.env.cluster.nodes)  # 没有合适节点，选择不调度
+            return len(self.env.cluster.nodes)  # No suitable node, choose no scheduling
         
         # K8s的MaxNodeScore是100
         max_score = 100
@@ -278,7 +278,7 @@ class BaselinePolicies:
         返回:
             int: 选择的节点索引或"不调度"选项
         """
-        # 检查是否有Pod待调度
+        # Check if there are Pods to be scheduled
         if self.env.cluster.current_pod_idx >= len(self.env.cluster.current_round_queue):
             return len(self.env.cluster.nodes)
         
@@ -334,7 +334,7 @@ class BaselinePolicies:
         返回:
             int: 选择的节点索引或"不调度"选项
         """
-        # 检查是否有Pod待调度
+        # Check if there are Pods to be scheduled
         if self.env.cluster.current_pod_idx >= len(self.env.cluster.current_round_queue):
             return len(self.env.cluster.nodes)
         
@@ -366,7 +366,7 @@ class BaselinePolicies:
         返回:
             int: 选择的节点索引或"不调度"选项
         """
-        # 检查是否有Pod待调度
+        # Check if there are Pods to be scheduled
         if self.env.cluster.current_pod_idx >= len(self.env.cluster.current_round_queue):
             return len(self.env.cluster.nodes)
         
@@ -408,10 +408,10 @@ class BaselinePolicies:
         return self.env.cluster.nodes.index(best_node)
 
     def get_all_policies(self) -> Dict[str, Any]:
-        """获取所有基线策略。
+        """Get all baseline policies.
         
-        返回:
-            Dict[str, Any]: 策略名称到策略函数的映射
+        Returns:
+            Dict[str, Any]: Mapping from policy names to policy functions
         """
         return {
             'Random': self.random_policy,

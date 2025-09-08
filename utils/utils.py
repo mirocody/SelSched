@@ -1,4 +1,4 @@
-"""实体相关工具函数，为简化版调度器优化。
+"""Entity-related utility functions, optimized for simplified scheduler.
 
 Path: simplified_scheduler/entities/utils.py
 """
@@ -10,13 +10,13 @@ from entities.pod import Pod
 
 
 def get_cluster_capacities(nodes: List[Node]) -> Dict[str, Union[float, int]]:
-    """获取集群中所有节点的最大资源容量。
+    """Get maximum resource capacities of all nodes in the cluster.
     
-    参数:
-        nodes: 节点列表
+    Args:
+        nodes: List of nodes
         
-    返回:
-        Dict: 包含最大CPU、内存和GPU容量的字典
+    Returns:
+        Dict: Dictionary containing maximum CPU, memory and GPU capacities
     """
     if not nodes:
         return {'cpu': 1.0, 'memory': 1, 'gpu': 1}
@@ -29,13 +29,13 @@ def get_cluster_capacities(nodes: List[Node]) -> Dict[str, Union[float, int]]:
 
 
 def calculate_cluster_resource_usage(nodes: List[Node]) -> Dict[str, float]:
-    """计算集群整体的资源使用率。
+    """Calculate overall resource usage rates for the cluster.
     
-    参数:
-        nodes: 节点列表
+    Args:
+        nodes: List of nodes
         
-    返回:
-        dict: 包含CPU、内存和GPU使用率的字典
+    Returns:
+        dict: Dictionary containing CPU, memory and GPU usage rates
     """
     if not nodes:
         return {'cpu': 0.0, 'memory': 0.0, 'gpu': 0.0}
@@ -60,13 +60,13 @@ def calculate_cluster_resource_usage(nodes: List[Node]) -> Dict[str, float]:
 
 
 def calculate_gpu_allocation_rate(nodes: List[Node]) -> float:
-    """计算GPU分配率（主要优化目标）。
+    """Calculate GPU allocation rate (main optimization target).
     
-    参数:
-        nodes: 节点列表
+    Args:
+        nodes: List of nodes
         
-    返回:
-        float: GPU分配率，范围[0,1]
+    Returns:
+        float: GPU allocation rate, range [0,1]
     """
     total_gpu_capacity = sum(node.gpu_capacity for node in nodes)
     total_gpu_used = sum(node.gpu_used for node in nodes)
@@ -75,27 +75,28 @@ def calculate_gpu_allocation_rate(nodes: List[Node]) -> float:
 
 
 def calculate_resource_imbalance(nodes: List[Node]) -> float:
-    """计算集群级别的资源不平衡度。
+    """Calculate cluster-level resource imbalance.
     
-    资源不平衡度定义为集群中不同资源维度（CPU、内存、GPU）的使用率差异。
+    Resource imbalance is defined as the usage rate differences between different
+    resource dimensions (CPU, memory, GPU) in the cluster.
     
-    参数:
-        nodes: 节点列表
+    Args:
+        nodes: List of nodes
         
-    返回:
-        float: 集群资源不平衡度，范围[0,1]
+    Returns:
+        float: Cluster resource imbalance, range [0,1]
     """
     usage = calculate_cluster_resource_usage(nodes)
     
-    # 获取使用率列表
+    # Get usage rate list
     usage_values = [usage['cpu'], usage['memory']]
     
-    # 只有当GPU容量大于0时，才考虑GPU使用率
+    # Only consider GPU usage rate when GPU capacity is greater than 0
     total_gpu_capacity = sum(node.gpu_capacity for node in nodes)
     if total_gpu_capacity > 0:
         usage_values.append(usage['gpu'])
     
-    # 计算最大使用率差异
+    # Calculate maximum usage rate difference
     if not usage_values:
         return 0.0
     
@@ -103,49 +104,50 @@ def calculate_resource_imbalance(nodes: List[Node]) -> float:
 
 
 def filter_nodes_for_pod(nodes: List[Node], pod: Pod) -> List[Node]:
-    """筛选能够容纳指定Pod的节点。
+    """Filter nodes that can accommodate the specified Pod.
     
-    参数:
-        nodes: 节点列表
-        pod: 要调度的Pod
+    Args:
+        nodes: List of nodes
+        pod: Pod to be scheduled
         
-    返回:
-        List[Node]: 可以容纳Pod的节点列表
+    Returns:
+        List[Node]: List of nodes that can accommodate the Pod
     """
     return [node for node in nodes if node.can_fit(pod)]
 
 
 def get_best_fit_node(nodes: List[Node], pod: Pod) -> Optional[Node]:
-    """使用Best-Fit策略为Pod选择最佳节点。
+    """Select the best node for Pod using Best-Fit strategy.
     
-    Best-Fit策略会选择资源余量最小但仍能容纳Pod的节点，以最大化资源利用率。
+    Best-Fit strategy selects the node with minimum resource surplus that can still
+    accommodate the Pod, to maximize resource utilization.
     
-    参数:
-        nodes: 节点列表
-        pod: 要调度的Pod
+    Args:
+        nodes: List of nodes
+        pod: Pod to be scheduled
         
-    返回:
-        Optional[Node]: 最佳节点，如果没有则返回None
+    Returns:
+        Optional[Node]: Best node, None if none available
     """
     suitable_nodes = filter_nodes_for_pod(nodes, pod)
     
     if not suitable_nodes:
         return None
     
-    # 对于GPU密集型Pod，优先考虑GPU资源
+    # For GPU-intensive Pods, prioritize GPU resources
     if pod.gpu_request > 0:
         gpu_nodes = [n for n in suitable_nodes if n.gpu_capacity > 0]
         if gpu_nodes:
-            # 选择最紧密配合的GPU节点（剩余GPU最少）
+            # Select the most tightly matched GPU node (least remaining GPU)
             return min(gpu_nodes, key=lambda n: n.gpu_free if n.gpu_free >= pod.gpu_request else float('inf'))
     
-    # 计算每个节点的资源余量分数（越低越好）
+    # Calculate resource surplus score for each node (lower is better)
     def fit_score(node: Node) -> float:
-        # 归一化剩余资源（考虑各种资源维度）
+        # Normalize remaining resources (considering various resource dimensions)
         cpu_norm = node.cpu_free / node.cpu_capacity if node.cpu_capacity > 0 else 1
         mem_norm = node.memory_free / node.memory_capacity if node.memory_capacity > 0 else 1
         
-        # 综合得分（权重可根据实际需求调整）
+        # Comprehensive score (weights can be adjusted based on actual needs)
         if pod.gpu_request > 0 and node.gpu_capacity > 0:
             gpu_norm = node.gpu_free / node.gpu_capacity
             return 0.5 * gpu_norm + 0.3 * cpu_norm + 0.2 * mem_norm
@@ -156,14 +158,14 @@ def get_best_fit_node(nodes: List[Node], pod: Pod) -> Optional[Node]:
 
 
 def get_node_states(nodes: List[Node], current_pod: Optional[Pod] = None) -> List[List[float]]:
-    """获取所有节点的状态向量表示。
+    """Get state vector representation for all nodes.
     
-    参数:
-        nodes: 节点列表
-        current_pod: 当前调度的Pod
+    Args:
+        nodes: List of nodes
+        current_pod: Currently scheduled Pod
         
-    返回:
-        List[List[float]]: 每个节点的9维状态向量列表
+    Returns:
+        List[List[float]]: List of 9-dimensional state vectors for each node
     """
     max_capacities = get_cluster_capacities(nodes)
     
@@ -171,14 +173,14 @@ def get_node_states(nodes: List[Node], current_pod: Optional[Pod] = None) -> Lis
 
 
 def get_pod_state(pod: Pod, nodes: List[Node]) -> List[float]:
-    """获取Pod的状态向量表示。
+    """Get state vector representation of Pod.
     
-    参数:
-        pod: Pod对象
-        nodes: 节点列表（用于获取集群最大容量）
+    Args:
+        pod: Pod object
+        nodes: List of nodes (used to get cluster maximum capacity)
         
-    返回:
-        List[float]: Pod的3维状态向量
+    Returns:
+        List[float]: 3-dimensional state vector of Pod
     """
     max_capacities = get_cluster_capacities(nodes)
     

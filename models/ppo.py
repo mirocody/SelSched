@@ -1,5 +1,5 @@
-"""PPO算法实现，支持动作掩码，用于K8s调度强化学习。
-修复了处理大规模训练数据时的维度不匹配问题。
+"""PPO algorithm implementation with action masking for K8s scheduling reinforcement learning.
+Fixed dimension mismatch issues when handling large-scale training data.
 
 Path: simplified_scheduler/models/ppo.py
 """
@@ -16,24 +16,24 @@ from models.networks import ActorNetwork, CriticNetwork
 
 
 class PPOMemory:
-    """PPO经验回放缓冲区，存储训练所需数据。
+    """PPO experience replay buffer for storing training data.
     
-    属性:
-        states: 状态列表
-        actions: 动作列表
-        action_masks: 动作掩码列表
-        probs: 动作概率列表
-        rewards: 奖励列表
-        dones: 终止标志列表
-        values: 状态价值估计列表
-        batch_size: 训练批次大小
+    Attributes:
+        states: List of states
+        actions: List of actions
+        action_masks: List of action masks
+        probs: List of action probabilities
+        rewards: List of rewards
+        dones: List of termination flags
+        values: List of state value estimates
+        batch_size: Training batch size
     """
     
     def __init__(self, batch_size: int = 32):
-        """初始化PPO经验回放缓冲区。
+        """Initialize PPO experience replay buffer.
         
-        参数:
-            batch_size: 训练批次大小，默认为32
+        Args:
+            batch_size: Training batch size, default is 32
         """
         self.states = {'current_pod': [], 'nodes': []}
         self.actions = []
@@ -53,16 +53,16 @@ class PPOMemory:
              reward: float,
              done: bool,
              value: float):
-        """存储经验数据。
+        """Store experience data.
         
-        参数:
-            state: 状态字典，包含'current_pod'和'nodes'
-            action: 动作(节点索引)
-            action_mask: 动作掩码
-            prob: 动作概率
-            reward: 奖励
-            done: 是否终止
-            value: 状态价值估计
+        Args:
+            state: State dictionary containing 'current_pod' and 'nodes'
+            action: Action (node index)
+            action_mask: Action mask
+            prob: Action probability
+            reward: Reward
+            done: Whether terminated
+            value: State value estimate
         """
         self.states['current_pod'].append(state['current_pod'])
         self.states['nodes'].append(state['nodes'])
@@ -74,7 +74,7 @@ class PPOMemory:
         self.values.append(value)
     
     def clear(self):
-        """清空缓冲区。"""
+        """Clear the buffer."""
         self.states = {'current_pod': [], 'nodes': []}
         self.actions = []
         self.action_masks = []
@@ -84,13 +84,13 @@ class PPOMemory:
         self.values = []
     
     def generate_batches(self, device: torch.device) -> List[Dict[str, Union[torch.Tensor, np.ndarray]]]:
-        """生成训练批次。
+        """Generate training batches.
         
-        参数:
-            device: 计算设备
+        Args:
+            device: Computing device
             
-        返回:
-            List[Dict[str, torch.Tensor]]: 训练批次列表
+        Returns:
+            List[Dict[str, torch.Tensor]]: List of training batches
         """
         n_states = len(self.actions)
         batch_starts = np.arange(0, n_states, self.batch_size)
@@ -109,7 +109,7 @@ class PPOMemory:
                 'rewards': torch.FloatTensor(np.array(self.rewards)[batch_indices]).to(device),
                 'dones': torch.FloatTensor(np.array(self.dones)[batch_indices]).to(device),
                 'values': torch.FloatTensor(np.array(self.values)[batch_indices]).to(device),
-                'indices': batch_indices  # 添加索引信息以便正确获取优势值和回报
+                'indices': batch_indices  # Add index information for correct advantage and return retrieval
             }
             batches_dict.append(batch_dict)
             
@@ -117,21 +117,21 @@ class PPOMemory:
 
 
 class PPOAgent:
-    """PPO强化学习代理，支持动作掩码，用于K8s调度。
+    """PPO reinforcement learning agent with action masking for K8s scheduling.
     
-    属性:
-        actor: Actor网络
-        critic: Critic网络
-        actor_optimizer: Actor优化器
-        critic_optimizer: Critic优化器
-        memory: 经验回放缓冲区
-        gamma: 折扣因子
-        gae_lambda: GAE平滑参数
-        policy_clip: PPO裁剪参数
-        value_coef: 价值损失系数
-        entropy_coef: 熵损失系数
-        update_epochs: 每批数据的PPO更新次数
-        device: 计算设备
+    Attributes:
+        actor: Actor network
+        critic: Critic network
+        actor_optimizer: Actor optimizer
+        critic_optimizer: Critic optimizer
+        memory: Experience replay buffer
+        gamma: Discount factor
+        gae_lambda: GAE smoothing parameter
+        policy_clip: PPO clipping parameter
+        value_coef: Value loss coefficient
+        entropy_coef: Entropy loss coefficient
+        update_epochs: Number of PPO updates per batch
+        device: Computing device
     """
     
     def __init__(self,
@@ -150,23 +150,23 @@ class PPOAgent:
                 update_epochs: int = 4,
                 batch_size: int = 32,
                 device: Union[str, torch.device] = 'cpu'):
-        """初始化PPO代理。
+        """Initialize PPO agent.
         
-        参数:
-            action_dim: 动作空间维度
-            node_feat_dim: 节点特征维度，默认为9
-            pod_feat_dim: Pod特征维度，默认为3
-            hidden_dim: 隐藏层维度，默认为64
-            lr_actor: Actor学习率，默认为0.0003
-            lr_critic: Critic学习率，默认为0.0003
-            gamma: 折扣因子，默认为0.99
-            gae_lambda: GAE平滑参数，默认为0.95
-            policy_clip: PPO裁剪参数，默认为0.2
-            value_coef: 价值损失系数，默认为0.5
-            entropy_coef: 熵损失系数，默认为0.01
-            update_epochs: 每批数据的PPO更新次数，默认为4
-            batch_size: 训练批次大小，默认为32
-            device: 计算设备，默认为'cpu'
+        Args:
+            action_dim: Action space dimension
+            node_feat_dim: Node feature dimension, default is 9
+            pod_feat_dim: Pod feature dimension, default is 3
+            hidden_dim: Hidden layer dimension, default is 64
+            lr_actor: Actor learning rate, default is 0.0003
+            lr_critic: Critic learning rate, default is 0.0003
+            gamma: Discount factor, default is 0.99
+            gae_lambda: GAE smoothing parameter, default is 0.95
+            policy_clip: PPO clipping parameter, default is 0.2
+            value_coef: Value loss coefficient, default is 0.5
+            entropy_coef: Entropy loss coefficient, default is 0.01
+            update_epochs: Number of PPO updates per batch, default is 4
+            batch_size: Training batch size, default is 32
+            device: Computing device, default is 'cpu'
         """
         self.gamma = gamma
         self.gae_lambda = gae_lambda
@@ -175,10 +175,10 @@ class PPOAgent:
         self.entropy_coef = entropy_coef
         self.update_epochs = update_epochs
         
-        # 设置设备
+        # Set device
         self.device = torch.device(device) if isinstance(device, str) else device
         
-        # 初始化网络
+        # Initialize networks
         self.actor = ActorNetwork(
             node_feat_dim=node_feat_dim,
             pod_feat_dim=pod_feat_dim,
@@ -194,14 +194,14 @@ class PPOAgent:
             use_attention=use_attention  
         ).to(self.device)
         
-        # 初始化优化器
+        # Initialize optimizers
         self.actor_optimizer = optim.Adam(self.actor.parameters(), lr=lr_actor)
         self.critic_optimizer = optim.Adam(self.critic.parameters(), lr=lr_critic)
         
-        # 初始化内存
+        # Initialize memory
         self.memory = PPOMemory(batch_size)
         
-        # 训练指标
+        # Training metrics
         self.training_stats = {
             'actor_losses': [],
             'critic_losses': [],
@@ -212,58 +212,58 @@ class PPOAgent:
     def select_action(self, 
                     state: Dict[str, np.ndarray], 
                     evaluate: bool = False) -> Tuple[int, float, float]:
-        """选择动作。
+        """Select action.
         
-        参数:
-            state: 状态字典，包含'current_pod'、'nodes'和'action_mask'
-            evaluate: 是否处于评估模式，默认为False
+        Args:
+            state: State dictionary containing 'current_pod', 'nodes' and 'action_mask'
+            evaluate: Whether in evaluation mode, default is False
             
-        返回:
-            Tuple[int, float, float]: (选择的动作, 动作概率, 状态价值)
+        Returns:
+            Tuple[int, float, float]: (selected action, action probability, state value)
         """
-        # 准备输入
+        # Prepare inputs
         current_pod = torch.FloatTensor(state['current_pod']).unsqueeze(0).to(self.device)
         nodes = torch.FloatTensor(state['nodes']).unsqueeze(0).to(self.device)
         action_mask = torch.FloatTensor(state['action_mask']).unsqueeze(0).to(self.device)
         
-        # 前向传播
+        # Forward pass
         with torch.no_grad():
-            # 获取动作概率分布
+            # Get action probability distribution
             probs, _ = self.actor(current_pod, nodes, action_mask)
-            # 获取状态价值
+            # Get state value
             value = self.critic(current_pod, nodes)
             
-            # 处理probs中的NaN值或极小值，使softmax更稳定
+            # Handle NaN or extreme values in probs for stable softmax
             probs = torch.nan_to_num(probs, nan=1e-6, posinf=1.0, neginf=0.0)
             
-            # 选择动作
+            # Select action
             if evaluate:
-                # 确定性策略（选择最高概率的动作）
-                # 但仅考虑有效动作
+                # Deterministic policy (select highest probability action)
+                # But only consider valid actions
                 masked_probs = probs.clone()
-                masked_probs[action_mask == 0] = -float('inf')  # 设置无效动作概率为负无穷
+                masked_probs[action_mask == 0] = -float('inf')  # Set invalid action probabilities to negative infinity
                 action = torch.argmax(masked_probs, dim=1).item()
             else:
-                # 随机采样有效动作
-                # 创建分布前先确保无效动作的概率为0
+                # Randomly sample valid actions
+                # Ensure invalid action probabilities are 0 before creating distribution
                 masked_probs = probs * action_mask
-                # 检查是否有可用动作
+                # Check if there are available actions
                 valid_actions = action_mask.sum()
                 if valid_actions == 0:
-                    # 如果没有可用动作，选择第一个动作（会被环境拒绝）
+                    # If no available actions, select first action (will be rejected by environment)
                     action = 0
                 else:
-                    # 重新归一化概率
+                    # Renormalize probabilities
                     masked_probs = masked_probs / (masked_probs.sum(dim=1, keepdim=True) + 1e-10)
-                    # 确保没有NaN
+                    # Ensure no NaN
                     masked_probs = torch.nan_to_num(masked_probs, nan=0.0)
-                    # 如果归一化后仍然无效，使用均匀分布
+                    # If still invalid after normalization, use uniform distribution
                     if masked_probs.sum() == 0:
                         masked_probs = action_mask / action_mask.sum()
                     dist = torch.distributions.Categorical(masked_probs)
                     action = dist.sample().item()
             
-            # 获取动作概率
+            # Get action probability
             action_prob = probs[0, action].item()
         
         return action, action_prob, value.item()
@@ -273,24 +273,24 @@ class PPOAgent:
                                         values: List[float], 
                                         dones: List[bool],
                                         next_value: float) -> Tuple[List[float], List[float]]:
-        """计算优势函数和回报。
+        """Calculate advantages and returns.
         
-        使用广义优势估计(GAE)计算优势函数。
+        Use Generalized Advantage Estimation (GAE) to calculate advantages.
         
-        参数:
-            rewards: 奖励列表
-            values: 价值估计列表
-            dones: 终止标志列表
-            next_value: 最后状态的价值估计
+        Args:
+            rewards: List of rewards
+            values: List of value estimates
+            dones: List of termination flags
+            next_value: Value estimate of the last state
             
-        返回:
-            Tuple[List[float], List[float]]: (优势函数, 回报)
+        Returns:
+            Tuple[List[float], List[float]]: (advantages, returns)
         """
         advantages = []
         returns = []
         gae = 0
         
-        # 从后向前计算
+        # Calculate backwards
         for t in reversed(range(len(rewards))):
             if t == len(rewards) - 1:
                 next_value_t = next_value
@@ -308,12 +308,12 @@ class PPOAgent:
         return advantages, returns
     
     def update(self) -> Dict[str, float]:
-        """更新策略和价值网络。
+        """Update policy and value networks.
         
-        返回:
-            Dict[str, float]: 训练统计信息
+        Returns:
+            Dict[str, float]: Training statistics
         """
-        # 如果没有足够的数据进行更新
+        # If not enough data for update
         if len(self.memory.actions) == 0:
             return {
                 'actor_loss': 0,
@@ -322,8 +322,8 @@ class PPOAgent:
                 'total_loss': 0
             }
         
-        # 计算优势函数和回报
-        # 假设终止状态的下一个状态价值为0
+        # Calculate advantages and returns
+        # Assume next state value of terminal state is 0
         next_value = 0
         advantages, returns = self.calculate_advantages_and_returns(
             self.memory.rewards,
@@ -332,92 +332,92 @@ class PPOAgent:
             next_value
         )
         
-        # 将优势和回报转换为numpy数组，方便后续处理
+        # Convert advantages and returns to numpy arrays for easier processing
         advantages_np = np.array(advantages)
         returns_np = np.array(returns)
         
-        # 生成训练批次
+        # Generate training batches
         batches = self.memory.generate_batches(self.device)
         
-        # 训练统计
+        # Training statistics
         actor_losses = []
         critic_losses = []
         entropies = []
         total_losses = []
         
-        # 多轮更新
+        # Multiple update epochs
         for _ in range(self.update_epochs):
             for batch in batches:
-                # 准备数据
+                # Prepare data
                 current_pod = batch['current_pod']
                 nodes = batch['nodes']
                 actions = batch['actions']
                 action_masks = batch['action_masks']
                 old_probs = batch['old_probs']
                 
-                # 使用batch的索引获取对应的优势和回报
+                # Use batch indices to get corresponding advantages and returns
                 batch_indices = batch.get('indices', [])
                 
-                # 确保我们有正确的索引
+                # Ensure we have correct indices
                 if len(batch_indices) > 0:
                     advantages_batch = torch.FloatTensor(advantages_np[batch_indices]).to(self.device)
                     returns_batch = torch.FloatTensor(returns_np[batch_indices]).to(self.device)
                 else:
-                    # 如果没有索引信息（这不应该发生），使用整个数据集
+                    # If no index information (this shouldn't happen), use entire dataset
                     advantages_batch = torch.FloatTensor(advantages_np).to(self.device)
                     returns_batch = torch.FloatTensor(returns_np).to(self.device)
                 
-                # 重新计算动作概率
+                # Recalculate action probabilities
                 probs, _ = self.actor(current_pod, nodes, action_masks)
                 
-                # 提取选择的动作的概率
+                # Extract probability of selected actions
                 dist = torch.distributions.Categorical(probs)
                 new_probs = dist.log_prob(actions).exp()
                 
-                # 计算概率比率
+                # Calculate probability ratio
                 prob_ratio = new_probs / (old_probs + 1e-10)
                 
-                # 计算PPO裁剪目标
+                # Calculate PPO clipping objective
                 weighted_advantages = advantages_batch
                 surrogate1 = prob_ratio * weighted_advantages
                 surrogate2 = torch.clamp(prob_ratio, 1.0 - self.policy_clip, 1.0 + self.policy_clip) * weighted_advantages
                 actor_loss = -torch.min(surrogate1, surrogate2).mean()
                 
-                # 计算价值损失
+                # Calculate value loss
                 values = self.critic(current_pod, nodes).squeeze()
                 critic_loss = F.mse_loss(values, returns_batch)
                 
-                # 计算熵损失
+                # Calculate entropy loss
                 entropy_loss = -dist.entropy().mean()
                 
-                # 计算总损失
+                # Calculate total loss
                 total_loss = actor_loss + self.value_coef * critic_loss + self.entropy_coef * entropy_loss
                 
-                # 反向传播
+                # Backpropagation
                 self.actor_optimizer.zero_grad()
                 self.critic_optimizer.zero_grad()
                 total_loss.backward()
                 
-                # 更新网络参数
+                # Update network parameters
                 self.actor_optimizer.step()
                 self.critic_optimizer.step()
                 
-                # 记录损失
+                # Record losses
                 actor_losses.append(actor_loss.item())
                 critic_losses.append(critic_loss.item())
-                entropies.append(-entropy_loss.item())  # 取负，使其为正
+                entropies.append(-entropy_loss.item())  # Take negative to make it positive
                 total_losses.append(total_loss.item())
         
-        # 更新后清空内存
+        # Clear memory after update
         self.memory.clear()
         
-        # 计算平均损失
+        # Calculate average losses
         avg_actor_loss = np.mean(actor_losses)
         avg_critic_loss = np.mean(critic_losses)
         avg_entropy = np.mean(entropies)
         avg_total_loss = np.mean(total_losses)
         
-        # 记录训练统计
+        # Record training statistics
         self.training_stats['actor_losses'].append(avg_actor_loss)
         self.training_stats['critic_losses'].append(avg_critic_loss)
         self.training_stats['entropy'].append(avg_entropy)
@@ -431,10 +431,10 @@ class PPOAgent:
         }
     
     def save(self, path: str):
-        """保存模型。
+        """Save model.
         
-        参数:
-            path: 保存路径
+        Args:
+            path: Save path
         """
         checkpoint = {
             'actor_state_dict': self.actor.state_dict(),
@@ -446,17 +446,17 @@ class PPOAgent:
         torch.save(checkpoint, path)
     
     def load(self, path: str):
-        """加载模型。
+        """Load model.
         
-        参数:
-            path: 模型路径
+        Args:
+            path: Model path
         """
         try:
-            # 首先尝试兼容性较高的加载方式
+            # First try loading with higher compatibility
             import pickle
             checkpoint = torch.load(path, map_location=self.device, weights_only=False, pickle_module=pickle)
         except:
-            # 如果失败，使用不带weights_only参数的方式加载
+            # If failed, load without weights_only parameter
             checkpoint = torch.load(path, map_location=self.device)
         
         self.actor.load_state_dict(checkpoint['actor_state_dict'])

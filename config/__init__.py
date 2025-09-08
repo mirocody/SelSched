@@ -1,4 +1,4 @@
-"""配置模块初始化文件。
+"""Configuration module initialization file.
 
 Path: simplified_scheduler/config/__init__.py
 """

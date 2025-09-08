@@ -1,7 +1,7 @@
-"""K8s强化学习调度器。
+"""K8s Reinforcement Learning Scheduler.
 
-该项目实现了一个基于强化学习的Kubernetes集群调度器，
-专注于解决异构资源的资源碎片化问题，特别是优化GPU资源分配率。
+This project implements a Kubernetes cluster scheduler based on reinforcement learning,
+focusing on solving resource fragmentation problems of heterogeneous resources, especially optimizing GPU resource allocation rate.
 """
 
 __version__ = '0.1.0'
